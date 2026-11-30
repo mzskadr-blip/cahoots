@@ -242,7 +242,6 @@
 </div>
 
 <div class="flash" id="flash"><div><div class="big">カフーツ！</div><div class="cleared" id="flashGoals"></div></div></div>
-<div id="dbg" style="position:fixed; left:4px; bottom:4px; z-index:99; pointer-events:none; font-size:10px; line-height:1.5; color:#333; background:rgba(255,255,255,.82); border:1px solid #bbb; border-radius:6px; padding:3px 6px; max-width:78vw; white-space:pre-line;"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -481,6 +480,9 @@ function shareRoom() {
 
 /* ===== Game construction ===== */
 function resolveGoals(g, logs) {
+  /* Firebase deletes empty arrays, so these can come back undefined — always normalise first */
+  g.goalsDeck = g.goalsDeck || [];
+  g.goalsActive = g.goalsActive || [];
   let clearedNow = 0;
   const clearedTexts = [];
   while (true) {
@@ -534,17 +536,6 @@ async function startGame() {
   await roomRef.update({ game: g, status: g.result === "win" ? "ended" : "playing" });
 }
 
-/* ===== TEMP DEBUG (remove after tap-bug diagnosis) ===== */
-window.__tapLog = [];
-function dbgLog(s) {
-  const t = new Date();
-  const line = t.getHours() + ":" + String(t.getMinutes()).padStart(2, "0") + ":" + String(t.getSeconds()).padStart(2, "0") + " " + s;
-  window.__tapLog.push(line);
-  if (window.__tapLog.length > 6) window.__tapLog.shift();
-  const el = $("dbg");
-  if (el) el.textContent = window.__tapLog.join("\n");
-}
-
 /* ===== Tap feedback: always say why a tap did not play a card ===== */
 let noticeTimer = null;
 function showNotice(msg) {
@@ -557,8 +548,7 @@ function showNotice(msg) {
 }
 function attemptPlay(pileIdx) {
   const g = roomData && roomData.game;
-  dbgLog("山タップ pile=" + pileIdx + " sel=" + selectedHand);
-  if (!g || roomData.status !== "playing") { dbgLog("→ 対局中でない"); return; }
+  if (!g || roomData.status !== "playing") return;
   if (g.turn !== myId) {
     const tn = ((roomData.players || {})[g.turn] || {}).name || "相手";
     showNotice("⏳ 今は " + tn + " の番だよ。合図ボタンで意思表示できるよ");
@@ -567,25 +557,26 @@ function attemptPlay(pileIdx) {
   /* trust the visible selection: if a hand card shows as selected, that IS the selection */
   const selEl = $("myHand").querySelector(".handcard.selected");
   if (selEl) selectedHand = Number(selEl.getAttribute("data-hand"));
-  if (selectedHand === null) { dbgLog("→ 未選択として処理"); showNotice("👆 先に手札をタップして選んでね"); return; }
+  if (selectedHand === null) { showNotice("👆 先に手札をタップして選んでね"); return; }
   const hand = (g.hands && g.hands[myId]) || [];
   const card = hand[selectedHand];
-  dbgLog("card=" + (card ? card.c + card.n : "なし") + " 手札" + hand.length + "枚 pile top=" + (g.piles[pileIdx] ? g.piles[pileIdx].c + g.piles[pileIdx].n : "?"));
-  if (!card) { dbgLog("→ 手札にその番号のカードなし"); selectedHand = null; renderGame(); return; }
-  if (!legalOn(card, g.piles[pileIdx])) { dbgLog("→ 出せない山と判定"); showNotice("🚫 その山には出せないよ。同じ色か同じ数字の山（黄色く光る山）に出してね"); return; }
-  dbgLog("→ playCard実行");
+  if (!card) { selectedHand = null; renderGame(); return; }
+  if (!legalOn(card, g.piles[pileIdx])) { showNotice("🚫 その山には出せないよ。同じ色か同じ数字の山（黄色く光る山）に出してね"); return; }
   playCard(pileIdx);
 }
 
 /* ===== Playing a card (only the current player's client writes) ===== */
 async function playCard(pileIdx) {
   const g0 = roomData && roomData.game;
-  if (!g0 || roomData.status !== "playing" || g0.turn !== myId || selectedHand === null) { dbgLog("playCard中断: status=" + (roomData && roomData.status) + " turn一致=" + (g0 && g0.turn === myId) + " sel=" + selectedHand); return; }
+  if (!g0 || roomData.status !== "playing" || g0.turn !== myId || selectedHand === null) return;
   const g = clone(g0);
+  g.goalsDeck = g.goalsDeck || [];
+  g.goalsActive = g.goalsActive || [];
+  g.deck = g.deck || [];
   const hand = g.hands[myId] || [];
   const card = hand[selectedHand];
-  if (!card) { dbgLog("playCard中断: カードなし"); selectedHand = null; return; }
-  if (!legalOn(card, g.piles[pileIdx])) { dbgLog("playCard中断: 不正な山"); return; }
+  if (!card) { selectedHand = null; return; }
+  if (!legalOn(card, g.piles[pileIdx])) return;
   hand.splice(selectedHand, 1);
   selectedHand = null;
   g.piles[pileIdx] = card;
@@ -609,12 +600,7 @@ async function playCard(pileIdx) {
   }
   g.log = logs.slice(-40);
   g.seq = (g.seq || 0) + 1;
-  try {
-    await roomRef.update({ game: g, status: status });
-    dbgLog("→ 送信OK seq=" + g.seq);
-  } catch (e) {
-    dbgLog("→ 送信エラー: " + (e && e.message ? e.message : e));
-  }
+  await roomRef.update({ game: g, status: status });
 }
 /* Turn-start lose detection, run by the current player's own client */
 async function declareLoseIfStuck(g) {
@@ -747,7 +733,6 @@ function renderGame() {
     el.addEventListener("click", function () {
       const idx = Number(el.getAttribute("data-hand"));
       selectedHand = selectedHand === idx ? null : idx;
-      dbgLog("手札タップ idx=" + idx + " → sel=" + selectedHand);
       renderGame();
     });
   });
