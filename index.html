@@ -41,7 +41,20 @@
   .progress .bar > div { height:100%; background:linear-gradient(90deg,#ffb84d,#ff8fab); width:0%; transition:width .4s; }
   .section-title { font-size:13px; color:#a08b76; margin:12px 2px 6px; font-weight:700; letter-spacing:1px; }
   .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-  @media (max-width:520px){ .grid4 { grid-template-columns:repeat(2,1fr); } }
+  /* board: goals row directly above the field cards, like the physical game */
+  .board { background:linear-gradient(165deg,#e9dcc0,#dcc7a0); border:2px solid #cbb27f; border-radius:16px;
+    padding:10px; margin-top:12px; box-shadow:inset 0 2px 10px rgba(120,90,40,.18); }
+  .board-label { font-size:12px; color:#7d6440; font-weight:700; letter-spacing:1px; margin:0 2px 6px; }
+  .board .goal { background:#fffbe9; border:2px solid #f0c93e; min-height:64px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; }
+  @media (max-width:520px){
+    .board { padding:7px; }
+    .board .grid4 { gap:5px; }
+    .board .goal { min-height:78px; font-size:11px; padding:5px 3px; }
+    .board .goal .stars { font-size:10px; }
+    .board .pile .num { font-size:30px; }
+    .board .pile .cname { font-size:10px; }
+  }
   .goal { background:#fff; border:2px dashed #cdb694; border-radius:12px; padding:8px 6px; min-height:86px; position:relative;
     font-size:13px; line-height:1.45; text-align:center; cursor:pointer; }
   .goal .stars { color:#ffb84d; font-size:12px; letter-spacing:1px; }
@@ -167,11 +180,12 @@
       <div class="players-strip" id="playersStrip" style="margin-top:10px;"></div>
     </div>
 
-    <div class="section-title">🎯 お題（タップで合図の対象にもなるよ）</div>
-    <div class="grid4" id="goalsGrid"></div>
-
-    <div class="section-title">🃏 場のカード（山札 残り<span id="deckLeft">0</span>枚）</div>
-    <div class="grid4" id="pilesGrid"></div>
+    <div class="board">
+      <div class="board-label">🎯 お題（タップで合図の対象にもなるよ）</div>
+      <div class="grid4" id="goalsGrid"></div>
+      <div class="grid4" id="pilesGrid" style="margin-top:6px;"></div>
+      <div class="board-label" style="margin:6px 2px 0;">🃏 場のカード（山札 残り<span id="deckLeft">0</span>枚）</div>
+    </div>
 
     <div class="card-box" style="margin-top:12px;">
       <div class="center" id="turnBanner" style="font-weight:900; font-size:16px;"></div>
