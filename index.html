@@ -434,6 +434,18 @@ async function enterRoom(code) {
   const meRef = roomRef.child("players/" + myId);
   await meRef.set({ name: myName(), joinedAt: Date.now() });
   meRef.onDisconnect().remove(); /* closing the tab while in the lobby removes you */
+  /* If the connection blips (app switch, network drop), onDisconnect removes us.
+     Re-register automatically whenever the connection comes back. */
+  db.ref(".info/connected").on("value", function (s) {
+    if (s.val() === true && roomRef && roomId) {
+      const me = roomRef.child("players/" + myId);
+      me.once("value").then(function (ps) {
+        const cur = ps.val();
+        me.set({ name: myName(), joinedAt: cur && cur.joinedAt ? cur.joinedAt : Date.now() });
+        me.onDisconnect().remove();
+      });
+    }
+  });
   roomRef.on("value", function (snap) {
     roomData = snap.val();
     if (!roomData) { detachRoom(); return; }
@@ -446,6 +458,7 @@ async function enterRoom(code) {
 }
 function detachRoom() {
   if (roomRef) roomRef.off();
+  if (db) db.ref(".info/connected").off();
   roomId = null; roomRef = null; roomData = null; selectedHand = null; pendingSignal = null;
   render();
 }
@@ -527,6 +540,10 @@ function buildGame() {
 }
 async function startGame() {
   if (!isHost() || !roomRef) return;
+  /* use the server's current player list, not a possibly stale local snapshot,
+     so nobody who is actually in the room gets left out of the game */
+  const psnap = await roomRef.child("players").once("value");
+  if (psnap.val() && roomData) roomData.players = psnap.val();
   const ids = playerIds();
   if (ids.length < 1) return;
   const mode = roomData.mode || "normal";
