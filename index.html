@@ -103,8 +103,9 @@
   .end-hand .handcard { width:54px; cursor:default; }
   .end-hand .handcard .num { font-size:28px; }
   .end-hand .handcard .cname { font-size:10px; }
-  .tap-notice { margin:10px auto 0; max-width:520px; text-align:center; background:#fff3f6; border:2px solid #ff8fab; color:#b03060;
-    border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; }
+  .tap-notice { margin:10px auto 0; max-width:520px; min-height:42px; box-sizing:border-box; text-align:center; background:#fff3f6; border:2px solid #ff8fab; color:#b03060;
+    border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; visibility:hidden; }
+  .tap-notice.on { visibility:visible; }
 </style>
 </head>
 <body>
@@ -196,7 +197,7 @@
       <div class="board-label" style="margin:6px 2px 0;">🃏 場のカード（山札 残り<span id="deckLeft">0</span>枚）</div>
     </div>
 
-    <div id="tapNotice" class="tap-notice hidden"></div>
+    <div id="tapNotice" class="tap-notice"></div>
 
     <div class="card-box" style="margin-top:12px;">
       <div class="center" id="turnBanner" style="font-weight:900; font-size:16px;"></div>
@@ -538,9 +539,9 @@ function showNotice(msg) {
   const el = $("tapNotice");
   if (!el) return;
   el.textContent = msg;
-  el.classList.remove("hidden");
+  el.classList.add("on");
   if (noticeTimer) clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(function () { el.classList.add("hidden"); }, 2800);
+  noticeTimer = setTimeout(function () { el.classList.remove("on"); }, 2800);
 }
 function attemptPlay(pileIdx) {
   const g = roomData && roomData.game;
@@ -550,6 +551,9 @@ function attemptPlay(pileIdx) {
     showNotice("⏳ 今は " + tn + " の番だよ。合図ボタンで意思表示できるよ");
     return;
   }
+  /* trust the visible selection: if a hand card shows as selected, that IS the selection */
+  const selEl = $("myHand").querySelector(".handcard.selected");
+  if (selEl) selectedHand = Number(selEl.getAttribute("data-hand"));
   if (selectedHand === null) { showNotice("👆 先に手札をタップして選んでね"); return; }
   const hand = (g.hands && g.hands[myId]) || [];
   const card = hand[selectedHand];
@@ -653,6 +657,10 @@ function renderLobby() {
   const n = Math.max(ids.length, 1);
   $("goalCountHint").textContent = "今の人数（" + n + "人）だとお題は " + goalCountFor(roomData.mode || "normal", n, roomData.difficulty || "normal") + " 枚だよ";
 }
+function pileCardHtml(top, cls, count) {
+  /* the count label lives INSIDE the card so the whole pile cell (card + count) is one tap target */
+  return cardHtml(top, cls, "").replace(/<\/div>$/, "<span class='pcount'>" + count + "枚</span></div>");
+}
 function cardHtml(card, extraCls, attrs) {
   const c = COLOR_BY_KEY[card.c];
   return "<div class='" + extraCls + " " + c.cls + "' " + (attrs || "") + "><div class='num'>" + card.n + "</div><div class='cname'>" + c.name + "</div></div>";
@@ -690,7 +698,7 @@ function renderGame() {
     let cls = "pile";
     if (pendingSignal && pendingSignal.target === "pile") cls += " signal-target";
     else if (selCard) cls += legalOn(selCard, top) ? " legal" : " illegal";
-    return "<div style='position:relative;'>" + sigBadgesHtml("pile", i) + cardHtml(top, cls, "data-pile='" + i + "'") + "<span class='pcount'>" + (g.pileCounts ? g.pileCounts[i] : 1) + "枚</span></div>";
+    return "<div style='position:relative; cursor:pointer;' data-pile='" + i + "'>" + sigBadgesHtml("pile", i) + pileCardHtml(top, cls, g.pileCounts ? g.pileCounts[i] : 1) + "</div>";
   }).join("");
   Array.prototype.forEach.call($("pilesGrid").querySelectorAll("[data-pile]"), function (el) {
     el.addEventListener("click", function () {
