@@ -48,7 +48,9 @@
   .board .goal { background:#fffbe9; border:2px solid #f0c93e; min-height:64px; display:flex; flex-direction:column;
     align-items:center; justify-content:center; }
   @media (max-width:520px){
-    .board { padding:7px; }
+    .wrap { padding:8px 5px 28px; }
+    .card-box { padding:10px; margin-bottom:8px; }
+    .board { padding:7px; margin-top:6px; }
     .board .grid4 { gap:5px; }
     .board .goal { min-height:78px; font-size:11px; padding:5px 3px; }
     .board .goal .stars { font-size:10px; }
@@ -103,8 +105,8 @@
   .end-hand .handcard { width:54px; cursor:default; }
   .end-hand .handcard .num { font-size:28px; }
   .end-hand .handcard .cname { font-size:10px; }
-  .tap-notice { margin:10px auto 0; max-width:520px; min-height:42px; box-sizing:border-box; text-align:center; background:#fff3f6; border:2px solid #ff8fab; color:#b03060;
-    border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; visibility:hidden; }
+  .tap-notice { margin:6px auto 0; max-width:520px; min-height:30px; box-sizing:border-box; text-align:center; background:#fff3f6; border:2px solid #ff8fab; color:#b03060;
+    border-radius:999px; padding:5px 10px; font-size:13px; font-weight:700; visibility:hidden; }
   .tap-notice.on { visibility:visible; }
 </style>
 </head>
@@ -459,7 +461,7 @@ async function enterRoom(code) {
 function detachRoom() {
   if (roomRef) roomRef.off();
   if (db) db.ref(".info/connected").off();
-  roomId = null; roomRef = null; roomData = null; selectedHand = null; pendingSignal = null;
+  roomId = null; roomRef = null; roomData = null; selectedHand = null; pendingSignal = null; lastTurnPid = null;
   render();
 }
 async function leaveRoom() {
@@ -551,6 +553,31 @@ async function startGame() {
   if (mode === "party" && ids.length < 5) { if (!confirm("パーティモードは5〜8人向けだよ。この人数でも始める？")) return; }
   const g = buildGame();
   await roomRef.update({ game: g, status: g.result === "win" ? "ended" : "playing" });
+}
+
+/* ===== Turn notification sound (Web Audio, no files) ===== */
+let audioCtx = null, lastTurnPid = null;
+function ensureAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener("pointerdown", ensureAudio);
+function playTurnSound() {
+  ensureAudio();
+  if (navigator.vibrate) navigator.vibrate(120);
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [[880, 0], [1318.5, 0.13]].forEach(function (pair) {
+    const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = pair[0];
+    gn.gain.setValueAtTime(0.0001, t0 + pair[1]);
+    gn.gain.exponentialRampToValueAtTime(0.16, t0 + pair[1] + 0.02);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + pair[1] + 0.24);
+    o.connect(gn); gn.connect(audioCtx.destination);
+    o.start(t0 + pair[1]); o.stop(t0 + pair[1] + 0.26);
+  });
 }
 
 /* ===== Tap feedback: always say why a tap did not play a card ===== */
@@ -696,6 +723,10 @@ function sigBadgesHtml(kind, idx) {
 function renderGame() {
   const g = roomData.game;
   if (!g) return;
+  if (roomData.status === "playing" && g.turn && g.turn !== lastTurnPid) {
+    if (g.turn === myId && lastTurnPid !== null) playTurnSound();
+    lastTurnPid = g.turn;
+  }
   $("gRoomCode").textContent = roomId;
   $("progText").textContent = g.goalsCleared + " / " + g.goalsTotal;
   $("goalDeckLeft").textContent = (g.goalsDeck || []).length;
