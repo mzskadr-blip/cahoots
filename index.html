@@ -96,6 +96,8 @@
   .center { text-align:center; }
   .small { font-size:12px; color:#a08b76; }
   .hidden { display:none !important; }
+  .tap-notice { margin:10px auto 0; max-width:520px; text-align:center; background:#fff3f6; border:2px solid #ff8fab; color:#b03060;
+    border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; }
 </style>
 </head>
 <body>
@@ -186,6 +188,8 @@
       <div class="grid4" id="pilesGrid" style="margin-top:6px;"></div>
       <div class="board-label" style="margin:6px 2px 0;">🃏 場のカード（山札 残り<span id="deckLeft">0</span>枚）</div>
     </div>
+
+    <div id="tapNotice" class="tap-notice hidden"></div>
 
     <div class="card-box" style="margin-top:12px;">
       <div class="center" id="turnBanner" style="font-weight:900; font-size:16px;"></div>
@@ -515,6 +519,32 @@ async function startGame() {
   await roomRef.update({ game: g, status: g.result === "win" ? "ended" : "playing" });
 }
 
+/* ===== Tap feedback: always say why a tap did not play a card ===== */
+let noticeTimer = null;
+function showNotice(msg) {
+  const el = $("tapNotice");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(function () { el.classList.add("hidden"); }, 2800);
+}
+function attemptPlay(pileIdx) {
+  const g = roomData && roomData.game;
+  if (!g || roomData.status !== "playing") return;
+  if (g.turn !== myId) {
+    const tn = ((roomData.players || {})[g.turn] || {}).name || "相手";
+    showNotice("⏳ 今は " + tn + " の番だよ。合図ボタンで意思表示できるよ");
+    return;
+  }
+  if (selectedHand === null) { showNotice("👆 先に手札をタップして選んでね"); return; }
+  const hand = (g.hands && g.hands[myId]) || [];
+  const card = hand[selectedHand];
+  if (!card) { selectedHand = null; renderGame(); return; }
+  if (!legalOn(card, g.piles[pileIdx])) { showNotice("🚫 その山には出せないよ。同じ色か同じ数字の山（黄色く光る山）に出してね"); return; }
+  playCard(pileIdx);
+}
+
 /* ===== Playing a card (only the current player's client writes) ===== */
 async function playCard(pileIdx) {
   const g0 = roomData && roomData.game;
@@ -635,7 +665,10 @@ function renderGame() {
       "<div class='stars'>" + stars + "</div><div>" + esc(goal.text) + "</div></div>";
   }).join("") || "<div class='goal'>お題なし</div>";
   Array.prototype.forEach.call($("goalsGrid").querySelectorAll(".goal[data-goal]"), function (el) {
-    el.addEventListener("click", function () { if (pendingSignal && pendingSignal.target === "goal") sendSignal("goal", Number(el.getAttribute("data-goal"))); });
+    el.addEventListener("click", function () {
+      if (pendingSignal && pendingSignal.target === "goal") { sendSignal("goal", Number(el.getAttribute("data-goal"))); showNotice("📣 合図を送ったよ"); }
+      else showNotice("🎯 お題に合図する時は、先に合図ボタン（🙋／🎯）を押してからお題をタップしてね");
+    });
   });
   /* piles */
   const myHand = (g.hands && g.hands[myId]) || [];
@@ -649,8 +682,8 @@ function renderGame() {
   Array.prototype.forEach.call($("pilesGrid").querySelectorAll("[data-pile]"), function (el) {
     el.addEventListener("click", function () {
       const idx = Number(el.getAttribute("data-pile"));
-      if (pendingSignal && pendingSignal.target === "pile") { sendSignal("pile", idx); return; }
-      playCard(idx);
+      if (pendingSignal && pendingSignal.target === "pile") { sendSignal("pile", idx); showNotice("📣 合図を送ったよ（カードは出してないよ）。合図をやめる時はもう一度ボタンを押してね"); return; }
+      attemptPlay(idx);
     });
   });
   /* players strip */
