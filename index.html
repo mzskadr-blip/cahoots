@@ -91,6 +91,8 @@
   .flash.show { display:flex; }
   .flash .big { font-size:17vw; max-font-size:110px; font-size:min(17vw,110px); font-weight:900; color:#ff5c8a;
     text-shadow:0 4px 0 #ffd166, 0 8px 24px rgba(255,92,138,.4); animation:pop .9s ease; text-align:center; }
+  .flash .cleared { margin-top:12px; text-align:center; font-size:17px; font-weight:800; color:#8a5a2b; line-height:2; animation:pop .9s ease; }
+  .flash .cleared span { background:rgba(255,253,248,.92); border:2px solid #ffb84d; border-radius:999px; padding:3px 14px; white-space:nowrap; }
   @keyframes pop { 0%{transform:scale(.3) rotate(-6deg); opacity:0;} 40%{transform:scale(1.15) rotate(2deg); opacity:1;} 100%{transform:scale(1);} }
   .end-emoji { font-size:64px; text-align:center; }
   .center { text-align:center; }
@@ -229,7 +231,7 @@
   </div>
 </div>
 
-<div class="flash" id="flash"><div class="big">カフーツ！</div></div>
+<div class="flash" id="flash"><div><div class="big">カフーツ！</div><div class="cleared" id="flashGoals"></div></div></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -469,6 +471,7 @@ function shareRoom() {
 /* ===== Game construction ===== */
 function resolveGoals(g, logs) {
   let clearedNow = 0;
+  const clearedTexts = [];
   while (true) {
     const tops = g.piles;
     const done = (g.goalsActive || []).filter(function (id) { return GOALS[id].check(tops); });
@@ -476,13 +479,14 @@ function resolveGoals(g, logs) {
     done.forEach(function (id) {
       g.goalsCleared++;
       clearedNow++;
+      clearedTexts.push(GOALS[id].text);
       logs.push("🎉 お題クリア:「" + GOALS[id].text + "」 カフーツ！");
     });
     g.goalsActive = g.goalsActive.filter(function (id) { return done.indexOf(id) < 0; });
     while (g.goalsActive.length < 4 && g.goalsDeck.length > 0) g.goalsActive.push(g.goalsDeck.shift());
     if (g.goalsActive.length === 0 && g.goalsDeck.length === 0) break;
   }
-  if (clearedNow > 0) g.lastClear = { count: clearedNow, ts: Date.now() };
+  if (clearedNow > 0) g.lastClear = { count: clearedNow, ts: Date.now(), texts: clearedTexts };
   return clearedNow;
 }
 function buildGame() {
@@ -723,8 +727,9 @@ function renderGame() {
     lastClearTs = g.lastClear.ts;
     const f = $("flash");
     f.querySelector(".big").textContent = "カフーツ！" + (g.lastClear.count > 1 ? " ×" + g.lastClear.count : "");
+    $("flashGoals").innerHTML = (g.lastClear.texts || []).map(function (t) { return "<span>🎉 " + esc(t) + "</span>"; }).join("<br>");
     f.classList.add("show");
-    setTimeout(function () { f.classList.remove("show"); }, 1300);
+    setTimeout(function () { f.classList.remove("show"); }, Math.min(1500 + 600 * (g.lastClear.texts || []).length, 3600));
   }
 }
 function renderEnd() {
