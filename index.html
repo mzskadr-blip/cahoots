@@ -98,6 +98,11 @@
   .center { text-align:center; }
   .small { font-size:12px; color:#a08b76; }
   .hidden { display:none !important; }
+  .end-hand { margin-bottom:12px; }
+  .end-hand .who { font-weight:800; margin-bottom:5px; }
+  .end-hand .handcard { width:54px; cursor:default; }
+  .end-hand .handcard .num { font-size:28px; }
+  .end-hand .handcard .cname { font-size:10px; }
   .tap-notice { margin:10px auto 0; max-width:520px; text-align:center; background:#fff3f6; border:2px solid #ff8fab; color:#b03060;
     border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; }
 </style>
@@ -223,6 +228,10 @@
         <button id="backLobbyBtn" class="secondary">ロビーに戻る</button>
         <button id="leaveBtn3" class="ghost">退室</button>
       </div>
+    </div>
+    <div class="card-box hidden" id="endHandsBox">
+      <h2>🃏 最後の手札</h2>
+      <div id="endHands"></div>
     </div>
     <div class="card-box">
       <h2>📜 ログ</h2>
@@ -738,6 +747,14 @@ function renderEnd() {
   $("endEmoji").textContent = win ? "🎉" : "💦";
   $("endTitle").textContent = win ? "お題コンプリート！みんなの勝ち！" : "残念…敗北";
   $("endDetail").innerHTML = "お題クリア <b>" + g.goalsCleared + " / " + g.goalsTotal + "</b> 枚" + (win ? "" : "<br>" + esc(g.loseReason || ""));
+  $("endHandsBox").classList.toggle("hidden", win);
+  if (!win) {
+    $("endHands").innerHTML = (g.turnOrder || []).map(function (pid) {
+      const p = (roomData.players || {})[pid] || { name: "?" };
+      const cards = ((g.hands || {})[pid] || []).map(function (c) { return cardHtml(c, "handcard", ""); }).join("");
+      return "<div class='end-hand'><div class='who'>" + esc(p.name) + (pid === myId ? "（あなた）" : "") + "</div><div class='hand' style='justify-content:flex-start;'>" + (cards || "<span class='small'>手札なし</span>") + "</div></div>";
+    }).join("");
+  }
   $("endLog").innerHTML = (g.log || []).map(function (l) { return esc(l); }).join("<br>");
   $("rematchBtn").disabled = !isHost();
   $("backLobbyBtn").disabled = !isHost();
