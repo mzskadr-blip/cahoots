@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>カフーツ！オンライン</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background: linear-gradient(160deg,#fdf3e3 0%,#ffeef5 55%,#e8f6ff 100%); color:#4a3f35; min-height:100vh; }
+  .wrap { max-width:760px; margin:0 auto; padding:12px 12px 40px; }
+  h1 { text-align:center; font-size:30px; margin:10px 0 2px; letter-spacing:2px; }
+  .sub { text-align:center; color:#a08b76; font-size:13px; margin-bottom:14px; }
+  .card-box { background:#fffdf8; border:2px solid #f3e2c7; border-radius:16px; padding:14px; margin-bottom:12px;
+    box-shadow:0 2px 8px rgba(180,140,90,.12); }
+  .card-box h2 { font-size:16px; margin:0 0 10px; }
+  input[type=text] { width:100%; padding:11px; font-size:16px; border:2px solid #ecd9bd; border-radius:10px; background:#fff; }
+  button { font-family:inherit; cursor:pointer; border:none; border-radius:999px; padding:11px 18px; font-size:15px; font-weight:700;
+    background:#ffb84d; color:#fff; box-shadow:0 2px 0 #e09a2b; transition:transform .05s; }
+  button:active { transform:translateY(2px); box-shadow:none; }
+  button:disabled { background:#d8cfc4; box-shadow:none; cursor:not-allowed; }
+  button.secondary { background:#8ecae6; box-shadow:0 2px 0 #5da8cc; }
+  button.pink { background:#ff8fab; box-shadow:0 2px 0 #e56b8c; }
+  button.ghost { background:#fff; color:#8a7460; border:2px solid #ecd9bd; box-shadow:none; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex:0 0 auto; }
+  .grow { flex:1 1 auto !important; }
+  .player-list { list-style:none; margin:0; padding:0; }
+  .player-list li { padding:7px 10px; background:#fff6e8; border-radius:10px; margin-bottom:6px; font-size:15px;
+    display:flex; justify-content:space-between; align-items:center; }
+  .badge { display:inline-block; background:#ff8fab; color:#fff; font-size:11px; padding:2px 8px; border-radius:999px; margin-left:6px; vertical-align:middle; }
+  .badge.turn { background:#ffb84d; }
+  .badge.me { background:#8ecae6; }
+  select { font-family:inherit; font-size:15px; padding:8px; border:2px solid #ecd9bd; border-radius:10px; background:#fff; }
+  label.lbl { font-size:13px; color:#a08b76; display:block; margin:8px 0 4px; }
+  .rules { font-size:13px; line-height:1.75; color:#6d5c4d; }
+  .warn { background:#fff3cd; border:2px solid #ffe08a; color:#7a5b12; border-radius:10px; padding:8px 10px; font-size:13px; margin-bottom:12px; display:none; }
+  /* game board */
+  .progress { font-size:14px; text-align:center; font-weight:700; }
+  .progress .bar { height:12px; background:#f1e4cf; border-radius:999px; overflow:hidden; margin-top:6px; }
+  .progress .bar > div { height:100%; background:linear-gradient(90deg,#ffb84d,#ff8fab); width:0%; transition:width .4s; }
+  .section-title { font-size:13px; color:#a08b76; margin:12px 2px 6px; font-weight:700; letter-spacing:1px; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  @media (max-width:520px){ .grid4 { grid-template-columns:repeat(2,1fr); } }
+  .goal { background:#fff; border:2px dashed #cdb694; border-radius:12px; padding:8px 6px; min-height:86px; position:relative;
+    font-size:13px; line-height:1.45; text-align:center; cursor:pointer; }
+  .goal .stars { color:#ffb84d; font-size:12px; letter-spacing:1px; }
+  .goal.signal-target { outline:3px solid #ff8fab; }
+  .pile, .handcard { border-radius:14px; aspect-ratio:3/4.1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    position:relative; cursor:pointer; border:3px solid rgba(255,255,255,.85); box-shadow:0 3px 8px rgba(120,90,40,.18); color:#fff; }
+  .pile .num, .handcard .num { font-size:42px; font-weight:900; line-height:1; text-shadow:0 2px 3px rgba(0,0,0,.18); }
+  .pile .cname, .handcard .cname { font-size:12px; font-weight:700; margin-top:4px; }
+  .pile .pcount { position:absolute; bottom:5px; right:8px; font-size:11px; background:rgba(255,255,255,.85); color:#6d5c4d;
+    border-radius:999px; padding:1px 7px; font-weight:700; }
+  .pile.legal { outline:4px solid #ffd166; }
+  .pile.illegal { filter:grayscale(.65) brightness(.82); cursor:not-allowed; }
+  .pile.signal-target { outline:4px solid #ff8fab; }
+  .cR { background:linear-gradient(160deg,#ff8a7a,#f2543a); }
+  .cB { background:linear-gradient(160deg,#7ec3f2,#2f7fd0); }
+  .cG { background:linear-gradient(160deg,#93dd8e,#43a047); }
+  .cY { background:linear-gradient(160deg,#ffd964,#f0a51e); }
+  .hand { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .handcard { width:76px; }
+  .handcard.selected { outline:4px solid #ff8fab; transform:translateY(-8px); }
+  .handcard.playable { outline:3px solid #ffd166; }
+  .sig-badges { position:absolute; top:4px; left:4px; display:flex; flex-direction:column; gap:3px; z-index:2; }
+  .sig { background:#fff; color:#c2477a; border:2px solid #ff8fab; font-size:10px; font-weight:700; border-radius:999px; padding:1px 6px;
+    max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sig-buttons { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:8px 0; }
+  .sig-buttons button { font-size:13px; padding:8px 12px; }
+  .sig-buttons button.armed { background:#ff5c8a; box-shadow:0 2px 0 #d63d68; outline:3px solid #ffc2d4; }
+  .players-strip { display:flex; gap:6px; flex-wrap:wrap; }
+  .pchip { background:#fff6e8; border:2px solid #f3e2c7; border-radius:999px; padding:5px 12px; font-size:13px; }
+  .pchip.turn { border-color:#ffb84d; background:#ffedcb; font-weight:700; }
+  .log { font-size:12.5px; line-height:1.7; max-height:150px; overflow-y:auto; background:#fffaf0; border-radius:10px; padding:8px 10px; }
+  .flash { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:50; pointer-events:none;
+    background:rgba(255,240,200,.45); }
+  .flash.show { display:flex; }
+  .flash .big { font-size:17vw; max-font-size:110px; font-size:min(17vw,110px); font-weight:900; color:#ff5c8a;
+    text-shadow:0 4px 0 #ffd166, 0 8px 24px rgba(255,92,138,.4); animation:pop .9s ease; text-align:center; }
+  @keyframes pop { 0%{transform:scale(.3) rotate(-6deg); opacity:0;} 40%{transform:scale(1.15) rotate(2deg); opacity:1;} 100%{transform:scale(1);} }
+  .end-emoji { font-size:64px; text-align:center; }
+  .center { text-align:center; }
+  .small { font-size:12px; color:#a08b76; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🤝 カフーツ！</h1>
+  <div class="sub">みんなでお題をクリアする協力カードゲーム（Discordボイチャしながら遊んでね）</div>
+  <div id="configWarn" class="warn">⚠️ Firebase未設定です（firebaseConfigがプレースホルダー）。設定を差し替えるまでルーム接続はできません。</div>
+
+  <!-- ===== LOBBY ===== -->
+  <div id="lobbyScreen">
+    <div class="card-box">
+      <h2>👤 ニックネーム</h2>
+      <input type="text" id="nickname" maxlength="12" placeholder="ニックネームを入力">
+    </div>
+    <div class="card-box" id="joinBox">
+      <h2>🚪 部屋を作る / 入る</h2>
+      <div class="row">
+        <button id="createBtn" class="grow">＋ 新しい部屋を作る</button>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <input type="text" id="joinCode" class="grow" maxlength="4" inputmode="numeric" placeholder="4桁の部屋ID" style="flex:1 1 auto;">
+        <button id="joinBtn" class="secondary">入室する</button>
+      </div>
+      <div class="small" style="margin-top:6px;">招待リンク（?room=XXXX）を開くと部屋IDが自動入力されます。</div>
+    </div>
+
+    <div class="card-box hidden" id="roomBox">
+      <h2>🏠 部屋 <span id="roomCodeLabel"></span>
+        <button id="shareBtn" class="pink" style="float:right; padding:7px 14px; font-size:13px;">📤 招待</button>
+      </h2>
+      <div class="small">この部屋IDを友達に伝えてね。Discordで喋りながら遊ぶ前提だよ。</div>
+      <label class="lbl">参加者</label>
+      <ul class="player-list" id="playerList"></ul>
+
+      <label class="lbl">モード（ホストのみ変更可）</label>
+      <select id="modeSel">
+        <option value="normal">ふつう（1〜4人・2デッキ分=56枚）</option>
+        <option value="party">パーティ（5〜8人・3デッキ分=84枚）</option>
+      </select>
+      <label class="lbl">難易度（ホストのみ変更可）</label>
+      <select id="diffSel">
+        <option value="saku">サクサク（★1のみ・少なめ）</option>
+        <option value="normal">ノーマル（★1+★2）</option>
+        <option value="challenge">チャレンジ（★1〜★3）</option>
+        <option value="crazy">クレイジー（★2★3多め・多め）</option>
+      </select>
+      <div class="small" id="goalCountHint" style="margin-top:6px;"></div>
+      <div class="row" style="margin-top:12px;">
+        <button id="startBtn" class="grow">▶ ゲームスタート（ホスト）</button>
+        <button id="leaveBtn" class="ghost">退室</button>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <h2>📖 ルール</h2>
+      <div class="rules">
+        ・みんなで協力して、場のお題カードを全部クリアすれば勝ち！<br>
+        ・数字カードは アカ／アオ／ミドリ／キイロ の4色、1〜7。手札は1人4枚（自分の手札だけ見えるよ）。<br>
+        ・自分の番では必ず1枚出す。場の山の上のカードと「同じ色」か「同じ数字」のカードだけ重ねられる。パスはなし。<br>
+        ・出したあと、場の4枚がお題の条件を満たしていたら自動でクリア＆補充。複数同時クリアや、めくった瞬間のクリアもあるよ。クリアしたら全員で「カフーツ！」<br>
+        ・カードを出したら山札から1枚補充して次の人へ。<br>
+        ・負け条件：自分の番で出せるカードが1枚もない／山札と手札が尽きてお題が残っている。<br>
+        ・⚠️ 手札の色や数字を口で言うのは禁止！「ここに出したい」「これいけそう」みたいな意思表示だけOK。ゲーム内の合図ボタンも使ってね。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GAME ===== -->
+  <div id="gameScreen" class="hidden">
+    <div class="card-box">
+      <div class="row" style="justify-content:space-between;">
+        <div style="font-weight:900;">🏠 部屋 <span id="gRoomCode"></span></div>
+        <div class="row">
+          <button id="shareBtn2" class="pink" style="padding:7px 14px; font-size:13px;">📤 招待</button>
+          <button id="leaveBtn2" class="ghost" style="padding:7px 14px; font-size:13px;">退室</button>
+        </div>
+      </div>
+      <div class="progress" style="margin-top:8px;">
+        お題クリア <span id="progText">0 / 0</span>（お題の山 残り<span id="goalDeckLeft">0</span>枚）
+        <div class="bar"><div id="progBar"></div></div>
+      </div>
+      <div class="players-strip" id="playersStrip" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="section-title">🎯 お題（タップで合図の対象にもなるよ）</div>
+    <div class="grid4" id="goalsGrid"></div>
+
+    <div class="section-title">🃏 場のカード（山札 残り<span id="deckLeft">0</span>枚）</div>
+    <div class="grid4" id="pilesGrid"></div>
+
+    <div class="card-box" style="margin-top:12px;">
+      <div class="center" id="turnBanner" style="font-weight:900; font-size:16px;"></div>
+      <div class="sig-buttons">
+        <button id="sigPileBtn" class="secondary">👉 ここに出したい</button>
+        <button id="sigGoalOkBtn" class="secondary">🙋 これいけそう</button>
+        <button id="sigGoalAimBtn" class="secondary">🎯 このお題ねらおう</button>
+      </div>
+      <div class="small center" id="sigHint">合図ボタンを押してから、山かお題をタップしてね。合図は次のカードが出たら消えるよ。</div>
+      <div class="section-title center">あなたの手札</div>
+      <div class="hand" id="myHand"></div>
+      <div class="small center" id="handHint" style="margin-top:6px;">手札をタップして選んでから、出せる山（黄色く光る山）をタップ！</div>
+    </div>
+
+    <div class="card-box">
+      <h2>📜 ログ</h2>
+      <div class="log" id="gameLog"></div>
+    </div>
+  </div>
+
+  <!-- ===== END ===== -->
+  <div id="endScreen" class="hidden">
+    <div class="card-box center">
+      <div class="end-emoji" id="endEmoji">🎉</div>
+      <h2 id="endTitle" style="font-size:24px;">クリア！</h2>
+      <div id="endDetail"></div>
+      <div class="row" style="justify-content:center; margin-top:14px;">
+        <button id="rematchBtn">🔁 もう一回（ホスト）</button>
+        <button id="backLobbyBtn" class="secondary">ロビーに戻る</button>
+        <button id="leaveBtn3" class="ghost">退室</button>
+      </div>
+    </div>
+    <div class="card-box">
+      <h2>📜 ログ</h2>
+      <div class="log" id="endLog"></div>
+    </div>
+  </div>
+</div>
+
+<div class="flash" id="flash"><div class="big">カフーツ！</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+"use strict";
+
+/* ===== Firebase (placeholder: replaced with the real project config later) ===== */
+const firebaseConfig = { apiKey: "AIzaSyDQCaLGpfG3ZI7u4ONjIpMxvfkGSL6FlwU", authDomain: "cahoots-online-519ce.firebaseapp.com", databaseURL: "https://cahoots-online-519ce-default-rtdb.firebaseio.com", projectId: "cahoots-online-519ce", storageBucket: "cahoots-online-519ce.firebasestorage.app", messagingSenderId: "174943636794", appId: "1:174943636794:web:0e5c46a354d4db22599403" };
+let db = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+} catch (e) { console.warn("Firebase init failed:", e); }
+if (firebaseConfig.apiKey === "PLACEHOLDER") {
+  document.getElementById("configWarn").style.display = "block";
+}
+
+/* ===== Constants ===== */
+const COLORS = [
+  { key: "R", name: "アカ",   cls: "cR" },
+  { key: "B", name: "アオ",   cls: "cB" },
+  { key: "G", name: "ミドリ", cls: "cG" },
+  { key: "Y", name: "キイロ", cls: "cY" }
+];
+const COLOR_BY_KEY = {};
+COLORS.forEach(function (c) { COLOR_BY_KEY[c.key] = c; });
+
+/* ===== 50 goal cards: checks run over the 4 top cards (left-to-right order matters) =====
+   Each card is { c: colourKey, n: number }. Helpers keep the checks readable. */
+function cnt(tops, k) { return tops.filter(function (x) { return x.c === k; }).length; }
+function sumC(tops, k) { return tops.filter(function (x) { return x.c === k; }).reduce(function (a, x) { return a + x.n; }, 0); }
+function total(tops) { return tops.reduce(function (a, x) { return a + x.n; }, 0); }
+function adjColor(tops, k) { for (let i = 0; i < 3; i++) { if (tops[i].c === k && tops[i + 1].c === k) return true; } return false; }
+function numCounts(tops) { const m = {}; tops.forEach(function (x) { m[x.n] = (m[x.n] || 0) + 1; }); return Object.values(m); }
+function sortedNums(tops) { return tops.map(function (x) { return x.n; }).slice().sort(function (a, b) { return a - b; }); }
+function isRun(tops) { const s = sortedNums(tops); if (new Set(s).size !== 4) return false; for (let i = 1; i < 4; i++) { if (s[i] !== s[0] + i) return false; } return true; }
+
+const GOALS = [
+  /* ---- ★1 (24) ---- */
+  { star: 1, text: "アカが2枚以上",            check: function (t) { return cnt(t, "R") >= 2; } },
+  { star: 1, text: "アオが2枚以上",            check: function (t) { return cnt(t, "B") >= 2; } },
+  { star: 1, text: "ミドリが2枚以上",          check: function (t) { return cnt(t, "G") >= 2; } },
+  { star: 1, text: "キイロが2枚以上",          check: function (t) { return cnt(t, "Y") >= 2; } },
+  { star: 1, text: "アカが1枚もない",          check: function (t) { return cnt(t, "R") === 0; } },
+  { star: 1, text: "アオが1枚もない",          check: function (t) { return cnt(t, "B") === 0; } },
+  { star: 1, text: "ミドリが1枚もない",        check: function (t) { return cnt(t, "G") === 0; } },
+  { star: 1, text: "キイロが1枚もない",        check: function (t) { return cnt(t, "Y") === 0; } },
+  { star: 1, text: "隣り合うアカが2枚",        check: function (t) { return adjColor(t, "R"); } },
+  { star: 1, text: "隣り合うアオが2枚",        check: function (t) { return adjColor(t, "B"); } },
+  { star: 1, text: "隣り合うミドリが2枚",      check: function (t) { return adjColor(t, "G"); } },
+  { star: 1, text: "隣り合うキイロが2枚",      check: function (t) { return adjColor(t, "Y"); } },
+  { star: 1, text: "全部奇数",                 check: function (t) { return t.every(function (x) { return x.n % 2 === 1; }); } },
+  { star: 1, text: "全部偶数",                 check: function (t) { return t.every(function (x) { return x.n % 2 === 0; }); } },
+  { star: 1, text: "4枚の合計が15以下",        check: function (t) { return total(t) <= 15; } },
+  { star: 1, text: "4枚の合計が20以上",        check: function (t) { return total(t) >= 20; } },
+  { star: 1, text: "全部4以下",                check: function (t) { return t.every(function (x) { return x.n <= 4; }); } },
+  { star: 1, text: "全部3以上",                check: function (t) { return t.every(function (x) { return x.n >= 3; }); } },
+  { star: 1, text: "同じ数字が2枚ある",        check: function (t) { return numCounts(t).some(function (v) { return v >= 2; }); } },
+  { star: 1, text: "全部違う数字",             check: function (t) { return new Set(t.map(function (x) { return x.n; })).size === 4; } },
+  { star: 1, text: "5が含まれている",          check: function (t) { return t.some(function (x) { return x.n === 5; }); } },
+  { star: 1, text: "1が含まれている",          check: function (t) { return t.some(function (x) { return x.n === 1; }); } },
+  { star: 1, text: "奇数と偶数が2枚ずつ",      check: function (t) { return t.filter(function (x) { return x.n % 2 === 1; }).length === 2; } },
+  { star: 1, text: "4枚の合計がちょうど20",    check: function (t) { return total(t) === 20; } },
+  /* ---- ★2 (13) ---- */
+  { star: 2, text: "アカがちょうど3枚",        check: function (t) { return cnt(t, "R") === 3; } },
+  { star: 2, text: "アオがちょうど3枚",        check: function (t) { return cnt(t, "B") === 3; } },
+  { star: 2, text: "ミドリがちょうど3枚",      check: function (t) { return cnt(t, "G") === 3; } },
+  { star: 2, text: "キイロがちょうど3枚",      check: function (t) { return cnt(t, "Y") === 3; } },
+  { star: 2, text: "4枚の合計がちょうど15",    check: function (t) { return total(t) === 15; } },
+  { star: 2, text: "4枚の合計がちょうど25",    check: function (t) { return total(t) === 25; } },
+  { star: 2, text: "2ペア（数字が2組）",       check: function (t) { const v = numCounts(t).sort(); return v.length === 2 && v[0] === 2 && v[1] === 2; } },
+  { star: 2, text: "同じ数字が3枚",            check: function (t) { return numCounts(t).some(function (v) { return v >= 3; }); } },
+  { star: 2, text: "左から右へ昇順（小さい順）", check: function (t) { for (let i = 1; i < 4; i++) { if (!(t[i].n > t[i - 1].n)) return false; } return true; } },
+  { star: 2, text: "左から右へ降順（大きい順）", check: function (t) { for (let i = 1; i < 4; i++) { if (!(t[i].n < t[i - 1].n)) return false; } return true; } },
+  { star: 2, text: "アカの合計＝アオの合計（両方1枚以上）", check: function (t) { return cnt(t, "R") > 0 && cnt(t, "B") > 0 && sumC(t, "R") === sumC(t, "B"); } },
+  { star: 2, text: "ミドリの合計＝キイロの合計（両方1枚以上）", check: function (t) { return cnt(t, "G") > 0 && cnt(t, "Y") > 0 && sumC(t, "G") === sumC(t, "Y"); } },
+  { star: 2, text: "4枚が連番",                check: function (t) { return isRun(t); } },
+  /* ---- ★3 (13) ---- */
+  { star: 3, text: "全部アカ",                 check: function (t) { return cnt(t, "R") === 4; } },
+  { star: 3, text: "全部アオ",                 check: function (t) { return cnt(t, "B") === 4; } },
+  { star: 3, text: "全部ミドリ",               check: function (t) { return cnt(t, "G") === 4; } },
+  { star: 3, text: "全部キイロ",               check: function (t) { return cnt(t, "Y") === 4; } },
+  { star: 3, text: "アカの合計がアオの合計の2倍（アオ1枚以上）", check: function (t) { return cnt(t, "B") > 0 && sumC(t, "R") === 2 * sumC(t, "B"); } },
+  { star: 3, text: "4枚の合計がちょうど10",    check: function (t) { return total(t) === 10; } },
+  { star: 3, text: "4枚の合計がちょうど24",    check: function (t) { return total(t) === 24; } },
+  { star: 3, text: "全部同じ数字",             check: function (t) { return numCounts(t).some(function (v) { return v === 4; }); } },
+  { star: 3, text: "7が2枚以上で合計20以上",   check: function (t) { return t.filter(function (x) { return x.n === 7; }).length >= 2 && total(t) >= 20; } },
+  { star: 3, text: "左から偶数・奇数・偶数・奇数", check: function (t) { return t[0].n % 2 === 0 && t[1].n % 2 === 1 && t[2].n % 2 === 0 && t[3].n % 2 === 1; } },
+  { star: 3, text: "左から奇数・偶数・奇数・偶数", check: function (t) { return t[0].n % 2 === 1 && t[1].n % 2 === 0 && t[2].n % 2 === 1 && t[3].n % 2 === 0; } },
+  { star: 3, text: "アカとキイロだけ（両方1枚以上）", check: function (t) { return cnt(t, "R") > 0 && cnt(t, "Y") > 0 && cnt(t, "B") === 0 && cnt(t, "G") === 0; } },
+  { star: 3, text: "アオとミドリだけ（両方1枚以上）", check: function (t) { return cnt(t, "B") > 0 && cnt(t, "G") > 0 && cnt(t, "R") === 0 && cnt(t, "Y") === 0; } }
+];
+
+/* ===== Difficulty / goal-count tables ===== */
+const DIFFS = ["saku", "normal", "challenge", "crazy"];
+const DIFF_LABEL = { saku: "サクサク", normal: "ノーマル", challenge: "チャレンジ", crazy: "クレイジー" };
+function goalCountFor(mode, numPlayers, diff) {
+  const i = DIFFS.indexOf(diff);
+  if (mode === "party") {
+    return (numPlayers <= 6 ? [18, 21, 24, 27] : [15, 18, 21, 24])[i];
+  }
+  return (numPlayers <= 3 ? [15, 18, 21, 24] : [12, 15, 18, 21])[i];
+}
+function pickGoalIds(diff, count) {
+  let pool = [];
+  if (diff === "saku") {
+    pool = GOALS.map(function (g, i) { return g.star === 1 ? i : -1; }).filter(function (i) { return i >= 0; });
+  } else if (diff === "normal") {
+    pool = GOALS.map(function (g, i) { return g.star <= 2 ? i : -1; }).filter(function (i) { return i >= 0; });
+  } else if (diff === "challenge") {
+    pool = GOALS.map(function (g, i) { return i; });
+  } else { /* crazy: weighted toward ★2/★3 */
+    GOALS.forEach(function (g, i) { const w = g.star === 1 ? 1 : (g.star === 2 ? 2 : 3); for (let k = 0; k < w; k++) pool.push(i); });
+  }
+  const picked = [];
+  const guard = pool.slice();
+  while (picked.length < count && guard.length > 0) {
+    const idx = Math.floor(Math.random() * guard.length);
+    const id = guard.splice(idx, 1)[0];
+    if (picked.indexOf(id) < 0) picked.push(id);
+  }
+  if (picked.length < count) { /* fall back to any remaining goals */
+    const rest = GOALS.map(function (g, i) { return i; }).filter(function (i) { return picked.indexOf(i) < 0; });
+    shuffle(rest);
+    while (picked.length < count && rest.length > 0) picked.push(rest.pop());
+  }
+  return picked;
+}
+function buildDeck(mode) {
+  const copies = mode === "party" ? 3 : 2;
+  const deck = [];
+  COLORS.forEach(function (c) {
+    for (let n = 1; n <= 7; n++) for (let k = 0; k < copies; k++) deck.push({ c: c.key, n: n });
+  });
+  return shuffle(deck);
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (m) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]; }); }
+function cardLabel(card) { return COLOR_BY_KEY[card.c].name + card.n; }
+function legalOn(card, top) { return card.c === top.c || card.n === top.n; }
+function hasAnyLegal(hand, piles) { return (hand || []).some(function (cd) { return piles.some(function (p) { return legalOn(cd, p); }); }); }
+
+/* ===== Session / room state ===== */
+const $ = function (id) { return document.getElementById(id); };
+let myId = sessionStorage.getItem("cahootsPid");
+if (!myId) { myId = "p" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); sessionStorage.setItem("cahootsPid", myId); }
+let roomId = null;
+let roomRef = null;
+let roomData = null;
+let selectedHand = null;
+let pendingSignal = null;
+let lastClearTs = 0;
+let loseSentSeq = -1;
+
+function myName() { return ($("nickname").value || "").trim() || "ななし"; }
+function isHost() { return roomData && roomData.hostId === myId; }
+function playerIds() {
+  if (!roomData || !roomData.players) return [];
+  return Object.keys(roomData.players).sort(function (a, b) { return (roomData.players[a].joinedAt || 0) - (roomData.players[b].joinedAt || 0); });
+}
+function requireDb() { if (!db) { alert("Firebase未設定のため接続できません（プレースホルダー設定）"); return false; } return true; }
+
+async function createRoom() {
+  if (!requireDb()) return;
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  const ref = db.ref("rooms/" + code);
+  const snap = await ref.once("value");
+  if (snap.exists()) { createRoom(); return; }
+  await ref.set({
+    hostId: myId, mode: "normal", difficulty: "normal", status: "lobby",
+    players: {}, createdAt: Date.now()
+  });
+  enterRoom(code);
+}
+async function joinRoom() {
+  if (!requireDb()) return;
+  const code = ($("joinCode").value || "").trim();
+  if (!/^\d{4}$/.test(code)) { alert("4桁の部屋IDを入れてね"); return; }
+  const snap = await db.ref("rooms/" + code).once("value");
+  if (!snap.exists()) { alert("その部屋が見つからないよ"); return; }
+  enterRoom(code);
+}
+async function enterRoom(code) {
+  roomId = code;
+  roomRef = db.ref("rooms/" + code);
+  const meRef = roomRef.child("players/" + myId);
+  await meRef.set({ name: myName(), joinedAt: Date.now() });
+  meRef.onDisconnect().remove(); /* closing the tab while in the lobby removes you */
+  roomRef.on("value", function (snap) {
+    roomData = snap.val();
+    if (!roomData) { detachRoom(); return; }
+    if (!roomData.players || !roomData.players[myId]) { /* removed / left */
+      if (roomId) { /* we were removed */ }
+    }
+    render();
+  });
+  localStorage.setItem("cahootsName", myName());
+}
+function detachRoom() {
+  if (roomRef) roomRef.off();
+  roomId = null; roomRef = null; roomData = null; selectedHand = null; pendingSignal = null;
+  render();
+}
+async function leaveRoom() {
+  if (!roomRef) { detachRoom(); return; }
+  const ref = roomRef, id = roomId;
+  try {
+    const meRef = ref.child("players/" + myId);
+    meRef.onDisconnect().cancel();
+    const snap = await ref.once("value");
+    const data = snap.val();
+    await meRef.remove();
+    if (data && data.hostId === myId && data.players) {
+      const rest = Object.keys(data.players).filter(function (p) { return p !== myId; });
+      if (rest.length > 0) await ref.child("hostId").set(rest[0]);
+      else await ref.remove();
+    }
+  } catch (e) { console.warn(e); }
+  if (roomRef === ref) { roomRef.off(); }
+  roomId = null; roomRef = null; roomData = null; selectedHand = null; pendingSignal = null;
+  render();
+  void id;
+}
+function shareRoom() {
+  if (!roomId) return;
+  const url = location.origin + location.pathname + "?room=" + roomId;
+  const text = "カフーツ！一緒に遊ぼう🤝 部屋ID: " + roomId + "\n" + url;
+  if (navigator.share) { navigator.share({ title: "カフーツ！オンライン", text: text, url: url }).catch(function () {}); }
+  else if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { alert("招待リンクをコピーしたよ"); }); }
+  else { prompt("このリンクをコピーしてね", url); }
+}
+
+/* ===== Game construction ===== */
+function resolveGoals(g, logs) {
+  let clearedNow = 0;
+  while (true) {
+    const tops = g.piles;
+    const done = (g.goalsActive || []).filter(function (id) { return GOALS[id].check(tops); });
+    if (done.length === 0) break;
+    done.forEach(function (id) {
+      g.goalsCleared++;
+      clearedNow++;
+      logs.push("🎉 お題クリア:「" + GOALS[id].text + "」 カフーツ！");
+    });
+    g.goalsActive = g.goalsActive.filter(function (id) { return done.indexOf(id) < 0; });
+    while (g.goalsActive.length < 4 && g.goalsDeck.length > 0) g.goalsActive.push(g.goalsDeck.shift());
+    if (g.goalsActive.length === 0 && g.goalsDeck.length === 0) break;
+  }
+  if (clearedNow > 0) g.lastClear = { count: clearedNow, ts: Date.now() };
+  return clearedNow;
+}
+function buildGame() {
+  const ids = playerIds();
+  const mode = roomData.mode || "normal";
+  const diff = roomData.difficulty || "normal";
+  const deck = buildDeck(mode);
+  const hands = {};
+  ids.forEach(function (pid) { hands[pid] = [deck.pop(), deck.pop(), deck.pop(), deck.pop()]; });
+  const piles = [deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+  const goalIds = pickGoalIds(diff, goalCountFor(mode, ids.length, diff));
+  const g = {
+    mode: mode, difficulty: diff,
+    deck: deck, hands: hands, piles: piles, pileCounts: [1, 1, 1, 1],
+    goalsDeck: goalIds.slice(4), goalsActive: goalIds.slice(0, 4),
+    goalsTotal: goalIds.length, goalsCleared: 0,
+    turnOrder: ids, turn: ids[0], signals: {}, log: [], seq: 0,
+    lastClear: { count: 0, ts: 0 }, result: null, loseReason: ""
+  };
+  const logs = ["🎮 ゲームスタート！ " + ids.map(function (p) { return roomData.players[p].name; }).join("・") + "（" + (mode === "party" ? "パーティ" : "ふつう") + "／" + DIFF_LABEL[diff] + "・お題" + g.goalsTotal + "枚）"];
+  resolveGoals(g, logs);
+  if (g.goalsActive.length === 0 && g.goalsDeck.length === 0) { g.result = "win"; }
+  g.log = logs;
+  return g;
+}
+async function startGame() {
+  if (!isHost() || !roomRef) return;
+  const ids = playerIds();
+  if (ids.length < 1) return;
+  const mode = roomData.mode || "normal";
+  if (mode === "normal" && ids.length > 4) { alert("ふつうモードは4人まで。パーティモードに変えてね"); return; }
+  if (mode === "party" && ids.length < 5) { if (!confirm("パーティモードは5〜8人向けだよ。この人数でも始める？")) return; }
+  const g = buildGame();
+  await roomRef.update({ game: g, status: g.result === "win" ? "ended" : "playing" });
+}
+
+/* ===== Playing a card (only the current player's client writes) ===== */
+async function playCard(pileIdx) {
+  const g0 = roomData && roomData.game;
+  if (!g0 || roomData.status !== "playing" || g0.turn !== myId || selectedHand === null) return;
+  const g = clone(g0);
+  const hand = g.hands[myId] || [];
+  const card = hand[selectedHand];
+  if (!card) { selectedHand = null; return; }
+  if (!legalOn(card, g.piles[pileIdx])) return;
+  hand.splice(selectedHand, 1);
+  selectedHand = null;
+  g.piles[pileIdx] = card;
+  g.pileCounts[pileIdx] = (g.pileCounts[pileIdx] || 1) + 1;
+  g.signals = {}; /* signals clear after the next card is played */
+  const logs = (g.log || []).slice();
+  logs.push("🃏 " + myName() + " が " + cardLabel(card) + " を出した");
+  resolveGoals(g, logs);
+  let status = "playing";
+  if (g.goalsActive.length === 0 && g.goalsDeck.length === 0) {
+    g.result = "win"; status = "ended"; logs.push("🏆 お題を全部クリア！みんなの勝ち！");
+  } else {
+    if (g.deck.length > 0) hand.push(g.deck.pop());
+    const allEmpty = g.turnOrder.every(function (p) { return !(g.hands[p] && g.hands[p].length); });
+    if (g.deck.length === 0 && allEmpty) {
+      g.result = "lose"; g.loseReason = "山札と手札が尽きてしまった…"; status = "ended"; logs.push("💦 山札と手札が尽きて敗北…");
+    } else {
+      const ti = g.turnOrder.indexOf(myId);
+      g.turn = g.turnOrder[(ti + 1) % g.turnOrder.length];
+    }
+  }
+  g.log = logs.slice(-40);
+  g.seq = (g.seq || 0) + 1;
+  await roomRef.update({ game: g, status: status });
+}
+/* Turn-start lose detection, run by the current player's own client */
+async function declareLoseIfStuck(g) {
+  if (!roomRef || !g || g.turn !== myId || roomData.status !== "playing") return;
+  if (loseSentSeq === g.seq) return;
+  const hand = (g.hands && g.hands[myId]) || [];
+  if (hasAnyLegal(hand, g.piles)) return;
+  loseSentSeq = g.seq;
+  const ng = clone(g);
+  ng.result = "lose";
+  ng.loseReason = myName() + " の番で出せるカードがなかった…";
+  ng.log = (ng.log || []).concat(["💦 " + myName() + " は出せるカードがなくて敗北…"]);
+  await roomRef.update({ game: ng, status: "ended" });
+}
+
+/* ===== Signals (intent only - never hand information) ===== */
+function armSignal(target, emoji, label) {
+  pendingSignal = (pendingSignal && pendingSignal.target === target && pendingSignal.emoji === emoji) ? null : { target: target, emoji: emoji, label: label };
+  renderGame();
+}
+async function sendSignal(kind, idx) {
+  if (!roomRef || !roomData.game) return;
+  const sig = { kind: kind, idx: idx, emoji: pendingSignal.emoji, label: pendingSignal.label, name: myName(), ts: Date.now() };
+  pendingSignal = null;
+  await roomRef.child("game/signals/" + myId).set(sig);
+  renderGame();
+}
+function signalsFor(kind, idx) {
+  const sigs = (roomData && roomData.game && roomData.game.signals) || {};
+  return Object.keys(sigs).map(function (k) { return sigs[k]; }).filter(function (s) { return s.kind === kind && s.idx === idx; });
+}
+
+/* ===== Rendering ===== */
+function show(screen) {
+  $("lobbyScreen").classList.toggle("hidden", screen !== "lobby");
+  $("gameScreen").classList.toggle("hidden", screen !== "game");
+  $("endScreen").classList.toggle("hidden", screen !== "end");
+}
+function render() {
+  if (!roomData) { show("lobby"); $("joinBox").classList.remove("hidden"); $("roomBox").classList.add("hidden"); return; }
+  $("joinBox").classList.add("hidden");
+  $("roomBox").classList.remove("hidden");
+  renderLobby();
+  if (roomData.status === "playing" && roomData.game) { show("game"); renderGame(); declareLoseIfStuck(roomData.game); }
+  else if (roomData.status === "ended" && roomData.game) { show("end"); renderEnd(); }
+  else { show("lobby"); }
+}
+function renderLobby() {
+  $("roomCodeLabel").textContent = roomId;
+  const ids = playerIds();
+  $("playerList").innerHTML = ids.map(function (pid) {
+    const p = roomData.players[pid];
+    return "<li><span>" + esc(p.name) + (pid === myId ? '<span class="badge me">あなた</span>' : "") + (pid === roomData.hostId ? '<span class="badge">ホスト</span>' : "") + "</span><span class='small'>" + (pid === myId ? "" : "") + "</span></li>";
+  }).join("") || "<li>まだ誰もいないよ</li>";
+  $("modeSel").value = roomData.mode || "normal";
+  $("diffSel").value = roomData.difficulty || "normal";
+  $("modeSel").disabled = !isHost();
+  $("diffSel").disabled = !isHost();
+  $("startBtn").disabled = !isHost();
+  const n = Math.max(ids.length, 1);
+  $("goalCountHint").textContent = "今の人数（" + n + "人）だとお題は " + goalCountFor(roomData.mode || "normal", n, roomData.difficulty || "normal") + " 枚だよ";
+}
+function cardHtml(card, extraCls, attrs) {
+  const c = COLOR_BY_KEY[card.c];
+  return "<div class='" + extraCls + " " + c.cls + "' " + (attrs || "") + "><div class='num'>" + card.n + "</div><div class='cname'>" + c.name + "</div></div>";
+}
+function sigBadgesHtml(kind, idx) {
+  const list = signalsFor(kind, idx);
+  if (!list.length) return "";
+  return "<div class='sig-badges'>" + list.map(function (s) { return "<span class='sig'>" + s.emoji + " " + esc(s.name) + "</span>"; }).join("") + "</div>";
+}
+function renderGame() {
+  const g = roomData.game;
+  if (!g) return;
+  $("gRoomCode").textContent = roomId;
+  $("progText").textContent = g.goalsCleared + " / " + g.goalsTotal;
+  $("goalDeckLeft").textContent = (g.goalsDeck || []).length;
+  $("progBar").style.width = (g.goalsTotal ? Math.round(g.goalsCleared / g.goalsTotal * 100) : 0) + "%";
+  $("deckLeft").textContent = (g.deck || []).length;
+  /* goals */
+  $("goalsGrid").innerHTML = (g.goalsActive || []).map(function (id, i) {
+    const goal = GOALS[id];
+    const stars = "★".repeat(goal.star) + "☆".repeat(3 - goal.star);
+    return "<div class='goal" + (pendingSignal && pendingSignal.target === "goal" ? " signal-target" : "") + "' data-goal='" + i + "'>" + sigBadgesHtml("goal", i) +
+      "<div class='stars'>" + stars + "</div><div>" + esc(goal.text) + "</div></div>";
+  }).join("") || "<div class='goal'>お題なし</div>";
+  Array.prototype.forEach.call($("goalsGrid").querySelectorAll(".goal[data-goal]"), function (el) {
+    el.addEventListener("click", function () { if (pendingSignal && pendingSignal.target === "goal") sendSignal("goal", Number(el.getAttribute("data-goal"))); });
+  });
+  /* piles */
+  const myHand = (g.hands && g.hands[myId]) || [];
+  const selCard = selectedHand !== null ? myHand[selectedHand] : null;
+  $("pilesGrid").innerHTML = (g.piles || []).map(function (top, i) {
+    let cls = "pile";
+    if (pendingSignal && pendingSignal.target === "pile") cls += " signal-target";
+    else if (selCard) cls += legalOn(selCard, top) ? " legal" : " illegal";
+    return "<div style='position:relative;'>" + sigBadgesHtml("pile", i) + cardHtml(top, cls, "data-pile='" + i + "'") + "<span class='pcount'>" + (g.pileCounts ? g.pileCounts[i] : 1) + "枚</span></div>";
+  }).join("");
+  Array.prototype.forEach.call($("pilesGrid").querySelectorAll("[data-pile]"), function (el) {
+    el.addEventListener("click", function () {
+      const idx = Number(el.getAttribute("data-pile"));
+      if (pendingSignal && pendingSignal.target === "pile") { sendSignal("pile", idx); return; }
+      playCard(idx);
+    });
+  });
+  /* players strip */
+  $("playersStrip").innerHTML = (g.turnOrder || []).map(function (pid) {
+    const p = (roomData.players || {})[pid] || { name: "?" };
+    const n = ((g.hands || {})[pid] || []).length;
+    return "<span class='pchip" + (g.turn === pid ? " turn" : "") + "'>" + (g.turn === pid ? "▶ " : "") + esc(p.name) + "（手札" + n + "枚）" + (pid === myId ? "＝あなた" : "") + "</span>";
+  }).join("");
+  /* turn banner */
+  const turnName = ((roomData.players || {})[g.turn] || {}).name || "?";
+  $("turnBanner").textContent = g.turn === myId ? "⭐ あなたの番！カードを1枚出してね" : "⏳ " + turnName + " の番だよ";
+  /* my hand */
+  $("myHand").innerHTML = myHand.map(function (card, i) {
+    let cls = "handcard";
+    if (selectedHand === i) cls += " selected";
+    else if (g.piles.some(function (p) { return legalOn(card, p); })) cls += " playable";
+    return cardHtml(card, cls, "data-hand='" + i + "'");
+  }).join("") || "<div class='small'>手札なし</div>";
+  Array.prototype.forEach.call($("myHand").querySelectorAll("[data-hand]"), function (el) {
+    el.addEventListener("click", function () {
+      const idx = Number(el.getAttribute("data-hand"));
+      selectedHand = selectedHand === idx ? null : idx;
+      renderGame();
+    });
+  });
+  $("handHint").textContent = g.turn === myId ? "手札をタップして選んでから、出せる山（黄色く光る山）をタップ！" : turnName + " の番だよ。合図ボタンで意思表示できるよ。";
+  /* signal buttons armed state */
+  $("sigPileBtn").classList.toggle("armed", !!(pendingSignal && pendingSignal.target === "pile"));
+  $("sigGoalOkBtn").classList.toggle("armed", !!(pendingSignal && pendingSignal.target === "goal" && pendingSignal.emoji === "🙋"));
+  $("sigGoalAimBtn").classList.toggle("armed", !!(pendingSignal && pendingSignal.target === "goal" && pendingSignal.emoji === "🎯"));
+  /* log */
+  const logHtml = (g.log || []).slice(-30).map(function (l) { return esc(l); }).join("<br>");
+  $("gameLog").innerHTML = logHtml;
+  $("gameLog").scrollTop = $("gameLog").scrollHeight;
+  /* celebration flash */
+  if (g.lastClear && g.lastClear.ts && g.lastClear.ts !== lastClearTs) {
+    lastClearTs = g.lastClear.ts;
+    const f = $("flash");
+    f.querySelector(".big").textContent = "カフーツ！" + (g.lastClear.count > 1 ? " ×" + g.lastClear.count : "");
+    f.classList.add("show");
+    setTimeout(function () { f.classList.remove("show"); }, 1300);
+  }
+}
+function renderEnd() {
+  const g = roomData.game;
+  const win = g.result === "win";
+  $("endEmoji").textContent = win ? "🎉" : "💦";
+  $("endTitle").textContent = win ? "お題コンプリート！みんなの勝ち！" : "残念…敗北";
+  $("endDetail").innerHTML = "お題クリア <b>" + g.goalsCleared + " / " + g.goalsTotal + "</b> 枚" + (win ? "" : "<br>" + esc(g.loseReason || ""));
+  $("endLog").innerHTML = (g.log || []).map(function (l) { return esc(l); }).join("<br>");
+  $("rematchBtn").disabled = !isHost();
+  $("backLobbyBtn").disabled = !isHost();
+}
+
+/* ===== Wiring ===== */
+$("createBtn").addEventListener("click", createRoom);
+$("joinBtn").addEventListener("click", joinRoom);
+$("leaveBtn").addEventListener("click", leaveRoom);
+$("leaveBtn2").addEventListener("click", leaveRoom);
+$("leaveBtn3").addEventListener("click", leaveRoom);
+$("shareBtn").addEventListener("click", shareRoom);
+$("shareBtn2").addEventListener("click", shareRoom);
+$("startBtn").addEventListener("click", startGame);
+$("rematchBtn").addEventListener("click", startGame);
+$("backLobbyBtn").addEventListener("click", async function () {
+  if (!isHost() || !roomRef) return;
+  selectedHand = null; pendingSignal = null;
+  await roomRef.update({ status: "lobby", game: null });
+});
+$("modeSel").addEventListener("change", function () { if (isHost() && roomRef) roomRef.child("mode").set($("modeSel").value); });
+$("diffSel").addEventListener("change", function () { if (isHost() && roomRef) roomRef.child("difficulty").set($("diffSel").value); });
+$("sigPileBtn").addEventListener("click", function () { armSignal("pile", "👉", "ここに出したい"); });
+$("sigGoalOkBtn").addEventListener("click", function () { armSignal("goal", "🙋", "これいけそう"); });
+$("sigGoalAimBtn").addEventListener("click", function () { armSignal("goal", "🎯", "このお題ねらおう"); });
+$("nickname").addEventListener("change", function () {
+  localStorage.setItem("cahootsName", myName());
+  if (roomRef && roomData && roomData.players && roomData.players[myId]) roomRef.child("players/" + myId + "/name").set(myName());
+});
+(function init() {
+  const saved = localStorage.getItem("cahootsName");
+  if (saved) $("nickname").value = saved;
+  const params = new URLSearchParams(location.search);
+  const roomParam = params.get("room");
+  if (roomParam && /^\d{4}$/.test(roomParam)) $("joinCode").value = roomParam;
+})();
+</script>
+</body>
+</html>
