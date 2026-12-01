@@ -809,17 +809,17 @@ function renderEnd() {
   $("endEmoji").textContent = win ? "🎉" : "💦";
   $("endTitle").textContent = win ? "お題コンプリート！みんなの勝ち！" : "残念…敗北";
   $("endDetail").innerHTML = "お題クリア <b>" + g.goalsCleared + " / " + g.goalsTotal + "</b> 枚" + (win ? "" : "<br>" + esc(g.loseReason || ""));
-  $("endHandsBox").classList.toggle("hidden", win);
-  if (!win) {
+  $("endHandsBox").classList.remove("hidden");
+  {
     const boardGoals = (g.goalsActive || []).map(function (id) {
       const goal = GOALS[id];
       const stars = "★".repeat(goal.star) + "☆".repeat(3 - goal.star);
       return "<div class='goal'><div class='stars'>" + stars + "</div><div>" + esc(goal.text) + "</div></div>";
-    }).join("") || "<div class='goal'>お題なし</div>";
+    }).join("") || "<div class='goal'>" + (win ? "🎉 全部クリア！" : "お題なし") + "</div>";
     const boardPiles = (g.piles || []).map(function (top, i) {
       return "<div style='position:relative;'>" + pileCardHtml(top, "pile", g.pileCounts ? g.pileCounts[i] : 1) + "</div>";
     }).join("");
-    const boardHtml = "<div class='board' style='margin-bottom:14px;'><div class='grid4'>" + boardGoals + "</div><div class='grid4' style='margin-top:8px;'>" + boardPiles + "</div><div class='board-label'>場のカード（残っていたお題と場）</div></div>";
+    const boardHtml = "<div class='board' style='margin-bottom:14px;'><div class='grid4'>" + boardGoals + "</div><div class='grid4' style='margin-top:8px;'>" + boardPiles + "</div><div class='board-label'>場のカード（" + (win ? "最後の盤面" : "残っていたお題と場") + "）</div></div>";
     $("endHands").innerHTML = boardHtml + (g.turnOrder || []).map(function (pid) {
       const p = (roomData.players || {})[pid] || { name: "?" };
       const cards = ((g.hands || {})[pid] || []).map(function (c) { return cardHtml(c, "handcard", ""); }).join("");
